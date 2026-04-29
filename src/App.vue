@@ -1,90 +1,98 @@
 <template>
   <div class="app-container">
-    <!-- Sidebar -->
-    <aside class="sidebar">
-      <div class="logo">
+    <!-- Left Sidebar - AI Configuration & Favorites -->
+    <aside class="left-sidebar">
+      <div class="sidebar-logo">
         <div class="logo-icon">🎬</div>
-        <span class="gradient-text">脚本工作台</span>
+        <div class="logo-text">
+          <span class="logo-title gradient-text">脚本工作台</span>
+          <span class="logo-subtitle">AI Video Script</span>
+        </div>
       </div>
 
       <!-- AI Configuration -->
-      <div class="glass-card panel" style="margin-bottom: 20px;">
-        <div class="panel-header">
-          <span class="panel-title">AI 配置</span>
+      <div class="sidebar-section" style="flex-shrink: 0;">
+        <div class="section-header">
+          <span class="section-icon">⚙️</span>
+          <span class="section-title">AI 配置</span>
         </div>
         
-        <div class="form-group">
-          <label>Base URL</label>
+        <div class="config-group">
+          <label class="config-label">Base URL</label>
           <input 
             type="text" 
             v-model="config.baseUrl" 
             placeholder="https://api.openai.com/v1"
+            class="config-input"
           />
         </div>
         
-        <div class="form-group">
-          <label>API Key</label>
+        <div class="config-group">
+          <label class="config-label">API Key</label>
           <input 
             type="password" 
             v-model="config.apiKey" 
             placeholder="sk-xxxxxxxxxx"
+            class="config-input"
           />
         </div>
         
-        <div class="form-group">
-          <label>模型名称</label>
+        <div class="config-group">
+          <label class="config-label">模型名称</label>
           <input 
             type="text" 
             v-model="config.model" 
             placeholder="gpt-3.5-turbo"
+            class="config-input"
           />
         </div>
 
-        <div class="divider"></div>
-        
-        <div class="flex-between">
-          <span v-if="config.apiKey" class="badge badge-success">已配置</span>
-          <span v-else class="badge badge-warning">未配置</span>
-          <button class="button-icon" @click="saveConfig" title="保存配置">
-            💾
-          </button>
-        </div>
+        <button class="save-config-btn" @click="saveConfig">
+          <span>💾 保存配置</span>
+          <span v-if="config.apiKey" class="config-status success">已配置</span>
+          <span v-else class="config-status warning">未配置</span>
+        </button>
       </div>
 
       <!-- Favorites -->
-      <div class="glass-card panel" style="flex: 1; overflow: hidden; display: flex; flex-direction: column;">
-        <div class="panel-header">
-          <span class="panel-title">收藏夹</span>
-          <span class="badge badge-primary">{{ favorites.length }}</span>
+      <div class="sidebar-section" style="flex: 1; overflow: hidden; display: flex; flex-direction: column;">
+        <div class="section-header">
+          <span class="section-icon">❤️</span>
+          <span class="section-title">收藏夹</span>
+          <span class="section-count">{{ favorites.length }}</span>
         </div>
         
         <div 
           v-if="favorites.length === 0" 
-          class="empty-state" 
-          style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;"
+          class="empty-collection"
         >
-          <div class="empty-state-icon">❤️</div>
-          <p>暂无收藏</p>
-          <p style="font-size: 12px; margin-top: 8px;">生成脚本后可收藏</p>
+          <div class="empty-icon">📁</div>
+          <p class="empty-text">暂无收藏</p>
+          <p class="empty-hint">生成脚本后可收藏</p>
         </div>
         
         <div 
           v-else 
-          style="flex: 1; overflow-y: auto;" 
-          class="scrollbar-thin"
+          class="favorites-list scrollbar-thin"
         >
           <div 
             v-for="(item, index) in favorites" 
             :key="index"
-            class="version-tab"
-            style="width: 100%; margin: 0 0 8px 0;"
+            class="favorite-item"
             @click="loadFavorite(item)"
           >
-            <span style="flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-              {{ item.input?.theme || '未知主题' }}
-            </span>
+            <div class="favorite-preview">
+              <div class="favorite-icon">❤️</div>
+              <div class="favorite-info">
+                <div class="favorite-theme">{{ item.input?.theme || item.title?.substring(0, 20) || '未知主题' }}</div>
+                <div class="favorite-meta">
+                  <span class="meta-tag">{{ platformNames[item.input?.platform] || '抖音' }}</span>
+                  <span class="meta-tag">{{ styleNames[item.input?.style] || '专业' }}</span>
+                </div>
+              </div>
+            </div>
             <button 
-              class="icon-button" 
+              class="remove-favorite-btn"
               @click.stop="removeFavorite(index)"
               title="移除收藏"
             >
@@ -95,338 +103,421 @@
       </div>
     </aside>
 
-    <!-- Main Content -->
+    <!-- Main Content Area -->
     <main class="main-content">
-      <div class="content-header">
-        <h1 class="gradient-text">AI 短视频脚本工作台</h1>
-        <p>输入主题和参数，让 AI 为您生成专业的短视频脚本</p>
-      </div>
-
-      <div class="grid-layout">
-        <!-- Input Panel -->
-        <div class="glass-card panel">
-          <div class="panel-header">
-            <span class="panel-title">脚本参数</span>
-            <button 
-              class="button-outline"
-              @click="clearInputs"
-              :disabled="isGenerating"
-            >
-              清空
-            </button>
-          </div>
-
-          <div class="form-group">
-            <label>主题 <span style="color: var(--neon-pink);">*</span></label>
-            <input 
-              type="text" 
-              v-model="inputParams.theme" 
-              placeholder="例如：如何在30天内学会Python编程"
-              :disabled="isGenerating"
-            />
-          </div>
-
-          <div class="form-group">
-            <label>平台</label>
-            <select v-model="inputParams.platform" :disabled="isGenerating">
-              <option value="douyin">抖音</option>
-              <option value="kuaishou">快手</option>
-              <option value="xiaohongshu">小红书</option>
-              <option value="bilibili">B站</option>
-              <option value="youtube">YouTube</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label>目标受众</label>
-            <input 
-              type="text" 
-              v-model="inputParams.audience" 
-              placeholder="例如：编程初学者、职场新人、美妆爱好者"
-              :disabled="isGenerating"
-            />
-          </div>
-
-          <div class="form-group">
-            <label>视频风格</label>
-            <select v-model="inputParams.style" :disabled="isGenerating">
-              <option value="professional">专业教程</option>
-              <option value="entertaining">轻松搞笑</option>
-              <option value="emotional">情感共鸣</option>
-              <option value="informative">科普知识</option>
-              <option value="storytelling">故事叙述</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label>视频时长</label>
-            <select v-model="inputParams.duration" :disabled="isGenerating">
-              <option value="15s">15秒</option>
-              <option value="30s">30秒</option>
-              <option value="60s">60秒</option>
-              <option value="90s">90秒</option>
-              <option value="120s">120秒</option>
-            </select>
-          </div>
-
-          <div class="divider"></div>
-
-          <div class="flex-row" style="justify-content: space-between;">
-            <button 
-              class="neon-button"
-              @click="generateScript"
-              :disabled="isGenerating || !inputParams.theme"
-              style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px;"
-            >
-              <span v-if="isGenerating" class="spinner"></span>
-              <span v-else>✨ 生成脚本</span>
-            </button>
-          </div>
-          
-          <p v-if="!config.apiKey" style="margin-top: 12px; font-size: 12px; color: var(--warning);">
-            ⚠️ 未配置API Key，将使用本地示例数据
-          </p>
+      <!-- Top Header -->
+      <header class="main-header">
+        <div class="header-left">
+          <h1 class="header-title gradient-text">AI 短视频脚本工作台</h1>
+          <p class="header-subtitle">输入主题和参数，让 AI 为您生成专业的短视频脚本</p>
         </div>
+        <div class="header-right">
+          <div class="header-stats">
+            <div class="stat-badge">
+              <span class="stat-icon">📄</span>
+              <span class="stat-text">{{ generatedScripts.length }} 版本</span>
+            </div>
+            <div class="stat-badge">
+              <span class="stat-icon">❤️</span>
+              <span class="stat-text">{{ favorites.length }} 收藏</span>
+            </div>
+          </div>
+        </div>
+      </header>
 
-        <!-- Output Panel -->
-        <div class="glass-card panel" style="display: flex; flex-direction: column; height: fit-content;">
-          <div class="panel-header">
-            <span class="panel-title">生成结果</span>
-            <div class="panel-actions">
+      <!-- Main Grid Layout -->
+      <div class="main-grid">
+        <!-- Left Column - Input & Output -->
+        <div class="center-column">
+          <!-- Input Panel -->
+          <div class="panel input-panel">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <span class="panel-icon">✏️</span>
+                <span class="panel-title">脚本参数</span>
+              </div>
               <button 
-                v-if="currentScript"
-                class="button-icon"
-                :class="{ active: isCurrentFavorite }"
-                @click="toggleFavorite"
-                title="收藏"
+                class="panel-action-btn outline"
+                @click="clearInputs"
+                :disabled="isGenerating"
               >
-                <span :class="{ 'favorite-icon': true, active: isCurrentFavorite }">
-                  {{ isCurrentFavorite ? '❤️' : '🤍' }}
-                </span>
+                清空
               </button>
-              <button 
-                v-if="currentScript"
-                class="button-icon"
-                @click="copyScript"
-                title="复制全部"
-              >
-                📋
-              </button>
-              <button 
-                v-if="currentScript"
-                class="button-icon"
-                @click="exportScript"
-                title="导出"
-              >
-                📥
-              </button>
+            </div>
+
+            <div class="input-form">
+              <!-- Theme Input -->
+              <div class="form-row full">
+                <label class="form-label">
+                  <span class="label-required">*</span>
+                  <span>视频主题</span>
+                </label>
+                <div class="input-wrapper">
+                  <textarea 
+                    v-model="inputParams.theme" 
+                    placeholder="例如：如何在30天内学会Python编程、新手如何开始理财、职场新人如何快速成长..."
+                    :disabled="isGenerating"
+                    rows="2"
+                    class="theme-input"
+                  ></textarea>
+                </div>
+              </div>
+
+              <!-- Platform & Audience -->
+              <div class="form-row two-col">
+                <div class="form-group">
+                  <label class="form-label">发布平台</label>
+                  <TechSelect 
+                    v-model="inputParams.platform"
+                    :options="platformOptions"
+                    placeholder="选择平台"
+                    :disabled="isGenerating"
+                  />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">目标受众</label>
+                  <input 
+                    type="text" 
+                    v-model="inputParams.audience" 
+                    placeholder="例如：编程初学者、职场新人"
+                    :disabled="isGenerating"
+                    class="text-input"
+                  />
+                </div>
+              </div>
+
+              <!-- Style & Duration -->
+              <div class="form-row two-col">
+                <div class="form-group">
+                  <label class="form-label">视频风格</label>
+                  <TechSelect 
+                    v-model="inputParams.style"
+                    :options="styleOptions"
+                    placeholder="选择风格"
+                    :disabled="isGenerating"
+                  />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">视频时长</label>
+                  <TechSelect 
+                    v-model="inputParams.duration"
+                    :options="durationOptions"
+                    placeholder="选择时长"
+                    :disabled="isGenerating"
+                  />
+                </div>
+              </div>
+
+              <!-- Generate Button -->
+              <div class="generate-section">
+                <button 
+                  class="generate-btn"
+                  @click="generateScript"
+                  :disabled="isGenerating || !inputParams.theme"
+                >
+                  <span v-if="isGenerating" class="loading-state">
+                    <span class="spinner"></span>
+                    <span>AI 正在创作中...</span>
+                  </span>
+                  <span v-else class="normal-state">
+                    <span class="btn-icon">✨</span>
+                    <span>生成脚本</span>
+                  </span>
+                </button>
+                
+                <div v-if="!config.apiKey" class="api-warning">
+                  <span class="warning-icon">⚠️</span>
+                  <span>未配置API Key，将使用本地示例数据</span>
+                </div>
+              </div>
             </div>
           </div>
 
-          <!-- Version Tabs -->
-          <div v-if="generatedScripts.length > 0" style="margin-bottom: 16px; display: flex; flex-wrap: wrap;">
-            <div 
-              v-for="(script, index) in generatedScripts" 
-              :key="index"
-              class="version-tab"
-              :class="{ active: activeVersion === index }"
-              @click="selectVersion(index)"
-            >
-              版本 {{ index + 1 }}
-              <button 
-                v-if="generatedScripts.length > 1"
-                class="icon-button"
-                style="padding: 2px;"
-                @click.stop="removeVersion(index)"
-              >
-                ✕
-              </button>
-            </div>
-            <button 
-              class="button-outline"
-              style="padding: 4px 12px; font-size: 12px;"
-              @click="regenerateScript"
-              :disabled="isGenerating"
-            >
-              🔄 重试
-            </button>
-          </div>
-
-          <!-- Content Area -->
-          <div 
-            v-if="!currentScript" 
-            class="empty-state"
-          >
-            <div class="empty-state-icon">🎬</div>
-            <h3>开始生成脚本</h3>
-            <p style="margin-top: 8px; font-size: 14px;">输入主题和参数后点击「生成脚本」</p>
-            <p style="margin-top: 12px; font-size: 12px; color: var(--text-muted);">
-              示例：主题填入「如何高效学习编程」
-            </p>
-          </div>
-
-          <div v-else class="fade-in scrollbar-thin" style="flex: 1; overflow-y: auto; max-height: 70vh;">
-            <!-- Title Section -->
-            <div class="section-label">🏷️ 标题</div>
-            <div class="content-card">
-              <div class="content-card-title">
-                <span>推荐标题</span>
-                <button class="icon-button" @click="copyToClipboard(currentScript.title)" title="复制">
-                  📋
-                </button>
-              </div>
-              <div class="content-card-text">{{ currentScript.title }}</div>
-              
-              <div v-if="currentScript.alternativeTitles && currentScript.alternativeTitles.length > 0" style="margin-top: 12px;">
-                <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">备选标题：</div>
-                <div v-for="(title, idx) in currentScript.alternativeTitles" :key="idx" style="display: flex; align-items: center; gap: 8px; padding: 6px 0;">
-                  <span style="color: var(--neon-purple);">•</span>
-                  <span style="flex: 1;">{{ title }}</span>
-                  <button class="icon-button" @click="copyToClipboard(title)" title="复制" style="padding: 2px;">
-                    📋
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Hook Section -->
-            <div class="section-label">⚡ 爆点开头</div>
-            <div class="content-card" style="border-left-color: var(--neon-pink);">
-              <div class="content-card-title">
-                <span>黄金3秒开场</span>
-                <button class="icon-button" @click="copyToClipboard(currentScript.hook)" title="复制">
-                  📋
-                </button>
-              </div>
-              <div class="content-card-text">{{ currentScript.hook }}</div>
-            </div>
-
-            <!-- Storyboard Section -->
-            <div class="section-label">🎬 分镜脚本</div>
-            <div class="content-card" style="border-left-color: var(--neon-green);">
-              <div 
-                v-for="(shot, idx) in currentScript.storyboard" 
-                :key="idx" 
-                :style="{
-                  marginBottom: '16px',
-                  paddingBottom: '16px',
-                  borderBottom: idx === currentScript.storyboard.length - 1 ? 'none' : '1px solid var(--glass-border)'
-                }"
-              >
-                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-                  <span style="font-weight: 600; color: var(--neon-green);">镜头 {{ idx + 1 }}</span>
-                  <span class="badge badge-primary">{{ shot.duration }}</span>
-                </div>
-                <div style="margin-bottom: 8px;">
-                  <span style="font-size: 12px; color: var(--text-muted);">画面：</span>
-                  <p style="margin-top: 4px; color: var(--text-secondary);">{{ shot.visual }}</p>
-                </div>
-                <div v-if="shot.audio">
-                  <span style="font-size: 12px; color: var(--text-muted);">音效/音乐：</span>
-                  <p style="margin-top: 4px; color: var(--text-secondary); font-style: italic;">{{ shot.audio }}</p>
-                </div>
-              </div>
-              <button 
-                class="icon-button" 
-                style="margin-top: 12px;"
-                @click="copyStoryboard" 
-                title="复制分镜"
-              >
-                📋 复制全部分镜
-              </button>
-            </div>
-
-            <!-- Voiceover Section -->
-            <div class="section-label">🎙️ 口播文案</div>
-            <div class="content-card" style="border-left-color: var(--neon-blue);">
-              <div class="content-card-title">
-                <span>完整口播</span>
-                <div class="flex-row gap-8">
-                  <span class="badge badge-primary">约 {{ currentScript.voiceover?.length || 0 }} 字</span>
-                  <button class="icon-button" @click="copyToClipboard(currentScript.voiceover)" title="复制">
-                    📋
-                  </button>
-                </div>
-              </div>
-              <div class="content-card-text">{{ currentScript.voiceover }}</div>
-            </div>
-
-            <!-- Cover Section -->
-            <div class="section-label">🖼️ 封面文案</div>
-            <div class="content-card" style="border-left-color: var(--neon-purple);">
-              <div class="content-card-title">
-                <span>封面主标题</span>
-                <button class="icon-button" @click="copyToClipboard(currentScript.coverTitle)" title="复制">
-                  📋
-                </button>
-              </div>
-              <div class="content-card-text">{{ currentScript.coverTitle }}</div>
-              
-              <div v-if="currentScript.coverSubtitle" style="margin-top: 12px;">
-                <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 4px;">副标题：</div>
-                <div style="color: var(--text-secondary);">{{ currentScript.coverSubtitle }}</div>
-              </div>
-              
-              <div v-if="currentScript.coverTips && currentScript.coverTips.length > 0" style="margin-top: 12px;">
-                <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">封面设计建议：</div>
-                <div v-for="(tip, idx) in currentScript.coverTips" :key="idx" style="display: flex; align-items: flex-start; gap: 8px; padding: 4px 0;">
-                  <span style="color: var(--neon-purple);">•</span>
-                  <span style="color: var(--text-secondary);">{{ tip }}</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Hashtags Section -->
-            <div v-if="currentScript.hashtags && currentScript.hashtags.length > 0">
-              <div class="section-label">#️⃣ 话题标签</div>
-              <div class="content-card" style="border-left-color: var(--neon-green);">
-                <div class="content-card-title">
-                  <span>推荐标签</span>
-                  <button class="icon-button" @click="copyHashtags" title="复制全部标签">
-                    📋
-                  </button>
-                </div>
-                <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-                  <span 
-                    v-for="(tag, idx) in currentScript.hashtags" 
-                    :key="idx"
-                    style="background: rgba(0, 255, 136, 0.1); color: var(--neon-green); padding: 4px 12px; border-radius: 16px; font-size: 13px; border: 1px solid rgba(0, 255, 136, 0.3); cursor: pointer;"
-                    @click="copyToClipboard(tag)"
-                    title="点击复制"
+          <!-- Output Panel -->
+          <div class="panel output-panel" v-if="currentScript">
+            <div class="panel-header sticky-header">
+              <div class="panel-title-group">
+                <span class="panel-icon">📄</span>
+                <span class="panel-title">生成结果</span>
+                <!-- Version Tabs -->
+                <div v-if="generatedScripts.length > 1" class="version-tabs-mini">
+                  <button 
+                    v-for="(script, index) in generatedScripts" 
+                    :key="index"
+                    class="version-tab-mini"
+                    :class="{ active: activeVersion === index }"
+                    @click="selectVersion(index)"
                   >
-                    {{ tag }}
+                    V{{ index + 1 }}
+                  </button>
+                </div>
+              </div>
+              <div class="panel-actions">
+                <button 
+                  class="panel-action-btn"
+                  :class="{ active: isCurrentFavorite }"
+                  @click="toggleFavorite"
+                  title="收藏"
+                >
+                  {{ isCurrentFavorite ? '❤️' : '🤍' }}
+                </button>
+                <button 
+                  class="panel-action-btn"
+                  @click="copyScript"
+                  title="复制全部"
+                >
+                  📋
+                </button>
+                <button 
+                  class="panel-action-btn"
+                  @click="exportScript"
+                  title="导出"
+                >
+                  📥
+                </button>
+                <button 
+                  class="panel-action-btn secondary"
+                  @click="regenerateScript"
+                  :disabled="isGenerating"
+                  title="重试"
+                >
+                  🔄
+                </button>
+              </div>
+            </div>
+
+            <div class="output-content scrollbar-thin">
+              <!-- Title Section -->
+              <div class="output-section">
+                <div class="section-label">
+                  <span class="label-icon">🏷️</span>
+                  <span>标题</span>
+                </div>
+                <div class="content-card highlight">
+                  <div class="card-header">
+                    <span class="card-tag primary">主标题</span>
+                    <button class="card-action-btn" @click="copyToClipboard(currentScript.title)">
+                      📋
+                    </button>
+                  </div>
+                  <div class="card-content large">{{ currentScript.title }}</div>
+                  
+                  <div v-if="currentScript.alternativeTitles?.length" class="alternatives">
+                    <div class="alternatives-header">
+                      <span>备选标题</span>
+                    </div>
+                    <div class="alternative-list">
+                      <div 
+                        v-for="(title, idx) in currentScript.alternativeTitles" 
+                        :key="idx"
+                        class="alternative-item"
+                      >
+                        <span class="bullet">•</span>
+                        <span class="text">{{ title }}</span>
+                        <button class="copy-mini" @click="copyToClipboard(title)">📋</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Hook Section -->
+              <div class="output-section">
+                <div class="section-label">
+                  <span class="label-icon">⚡</span>
+                  <span>爆点开头</span>
+                  <span class="label-badge">黄金3秒</span>
+                </div>
+                <div class="content-card accent">
+                  <div class="card-header">
+                    <span class="card-tag accent">开场钩子</span>
+                    <button class="card-action-btn" @click="copyToClipboard(currentScript.hook)">
+                      📋
+                    </button>
+                  </div>
+                  <div class="card-content quote">{{ currentScript.hook }}</div>
+                </div>
+              </div>
+
+              <!-- Storyboard Section -->
+              <div class="output-section">
+                <div class="section-label">
+                  <span class="label-icon">🎬</span>
+                  <span>分镜脚本</span>
+                  <span class="label-count">{{ currentScript.storyboard?.length || 0 }} 个镜头</span>
+                </div>
+                <div class="storyboard-list">
+                  <div 
+                    v-for="(shot, idx) in currentScript.storyboard" 
+                    :key="idx"
+                    class="storyboard-item"
+                  >
+                    <div class="shot-header">
+                      <div class="shot-number">
+                        <span class="num-circle">{{ idx + 1 }}</span>
+                      </div>
+                      <div class="shot-info">
+                        <span class="shot-duration">{{ shot.duration }}</span>
+                      </div>
+                    </div>
+                    <div class="shot-content">
+                      <div class="shot-row">
+                        <span class="shot-label">画面</span>
+                        <span class="shot-text">{{ shot.visual }}</span>
+                      </div>
+                      <div v-if="shot.audio" class="shot-row audio">
+                        <span class="shot-label">音效</span>
+                        <span class="shot-text">{{ shot.audio }}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <button class="section-action-btn" @click="copyStoryboard">
+                  📋 复制全部分镜
+                </button>
+              </div>
+
+              <!-- Voiceover Section -->
+              <div class="output-section">
+                <div class="section-label">
+                  <span class="label-icon">🎙️</span>
+                  <span>口播文案</span>
+                  <span class="label-count">约 {{ currentScript.voiceover?.length || 0 }} 字</span>
+                </div>
+                <div class="content-card voiceover">
+                  <div class="card-header">
+                    <span class="card-tag blue">完整口播</span>
+                    <button class="card-action-btn" @click="copyToClipboard(currentScript.voiceover)">
+                      📋
+                    </button>
+                  </div>
+                  <div class="card-content voiceover-text">{{ currentScript.voiceover }}</div>
+                </div>
+              </div>
+
+              <!-- Cover Section -->
+              <div class="output-section">
+                <div class="section-label">
+                  <span class="label-icon">🖼️</span>
+                  <span>封面文案</span>
+                </div>
+                <div class="content-card">
+                  <div class="cover-preview">
+                    <div class="cover-main">
+                      <span class="cover-title">{{ currentScript.coverTitle }}</span>
+                      <span v-if="currentScript.coverSubtitle" class="cover-subtitle">{{ currentScript.coverSubtitle }}</span>
+                    </div>
+                    <button class="card-action-btn cover-copy" @click="copyToClipboard(currentScript.coverTitle + (currentScript.coverSubtitle ? '\n' + currentScript.coverSubtitle : ''))">
+                      📋
+                    </button>
+                  </div>
+                  
+                  <div v-if="currentScript.coverTips?.length" class="cover-tips">
+                    <div class="tips-header">设计建议</div>
+                    <div class="tips-list">
+                      <div v-for="(tip, idx) in currentScript.coverTips" :key="idx" class="tip-item">
+                        <span class="tip-bullet">💡</span>
+                        <span class="tip-text">{{ tip }}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Hashtags Section -->
+              <div v-if="currentScript.hashtags?.length" class="output-section">
+                <div class="section-label">
+                  <span class="label-icon">#️⃣</span>
+                  <span>话题标签</span>
+                </div>
+                <div class="content-card">
+                  <div class="hashtags-header">
+                    <span>推荐标签</span>
+                    <button class="card-action-btn" @click="copyHashtags">
+                      📋 复制全部
+                    </button>
+                  </div>
+                  <div class="hashtags-list">
+                    <span 
+                      v-for="(tag, idx) in currentScript.hashtags" 
+                      :key="idx"
+                      class="hashtag-tag"
+                      @click="copyToClipboard(tag)"
+                    >
+                      {{ tag }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Empty Output State -->
+          <div v-else class="panel empty-output">
+            <div class="empty-state-content">
+              <div class="empty-state-icon">🎬</div>
+              <h3>开始生成脚本</h3>
+              <p>输入主题和参数后点击「生成脚本」</p>
+              <div class="quick-examples">
+                <p>试试这些主题：</p>
+                <div class="example-tags">
+                  <span 
+                    v-for="(example, idx) in quickExamples" 
+                    :key="idx"
+                    class="example-tag"
+                    @click="inputParams.theme = example"
+                  >
+                    {{ example }}
                   </span>
                 </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- Comparison View (when multiple versions) -->
-      <div v-if="generatedScripts.length >= 2" class="glass-card panel mt-24">
-        <div class="panel-header">
-          <span class="panel-title">📊 多版本对比</span>
-        </div>
-        <div class="comparison-grid">
-          <div 
-            v-for="(script, index) in generatedScripts" 
-            :key="index"
-            class="content-card"
-            :class="{ active: activeVersion === index }"
-            style="cursor: pointer;"
-            @click="selectVersion(index)"
-          >
-            <div class="content-card-title">
-              <span>版本 {{ index + 1 }}</span>
-              <span v-if="isFavorite(script)" class="favorite-icon active">❤️</span>
-            </div>
-            <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">
-              主题: {{ script.input?.theme || '未知' }}
-            </div>
-            <div style="font-size: 14px; color: var(--text-secondary); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;">
-              {{ script.title }}
-            </div>
+        <!-- Right Column - Inspiration & Version Compare -->
+        <div class="right-column">
+          <!-- Quick Actions Panel -->
+          <QuickActions 
+            v-if="false"
+            :hasScript="!!currentScript"
+            :currentScript="currentScript"
+            :isFavorite="isCurrentFavorite"
+            :scripts="generatedScripts"
+            :loading="isGenerating"
+            :disabled="isGenerating"
+            @generate="generateScript"
+            @regenerate="regenerateScript"
+            @toggleFavorite="toggleFavorite"
+            @copyAll="copyScript"
+            @export="exportScript"
+            @copyTitle="copyToClipboard(currentScript?.title)"
+            @copyHook="copyToClipboard(currentScript?.hook)"
+            @copyStoryboard="copyStoryboard"
+            @copyVoiceover="copyToClipboard(currentScript?.voiceover)"
+            @copyCover="copyToClipboard(currentScript?.coverTitle + (currentScript?.coverSubtitle ? '\n' + currentScript.coverSubtitle : ''))"
+            @copyHashtags="copyHashtags"
+          />
+          
+          <!-- Inspiration Library -->
+          <div class="panel inspiration-panel">
+            <InspirationLibrary 
+              @randomTheme="handleRandomTheme"
+              @autoFill="handleAutoFill"
+            />
+          </div>
+
+          <!-- Version Compare Panel -->
+          <div class="panel version-panel" v-if="generatedScripts.length > 0">
+            <VersionCompare 
+              :scripts="generatedScripts"
+              :activeIndex="activeVersion"
+              :favorites="favorites"
+              @selectVersion="selectVersion"
+              @deleteVersion="removeVersion"
+              @toggleFavorite="toggleFavoriteScript"
+              @regenerate="handleRegenerateFromScript"
+            />
           </div>
         </div>
       </div>
@@ -436,9 +527,12 @@
     <transition name="toast">
       <div 
         v-if="toast.show" 
-        :class="['toast', toast.type]"
+        :class="['toast-notification', toast.type]"
       >
-        <span>{{ toast.message }}</span>
+        <span class="toast-icon">
+          {{ toast.type === 'success' ? '✓' : toast.type === 'error' ? '✕' : '⚠' }}
+        </span>
+        <span class="toast-message">{{ toast.message }}</span>
       </div>
     </transition>
   </div>
@@ -446,6 +540,10 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import TechSelect from './components/TechSelect.vue'
+import InspirationLibrary from './components/InspirationLibrary.vue'
+import VersionCompare from './components/VersionCompare.vue'
+import QuickActions from './components/QuickActions.vue'
 
 // Configuration
 const config = ref({
@@ -478,6 +576,56 @@ const toast = ref({
   type: 'success'
 })
 
+// Select Options
+const platformOptions = [
+  { value: 'douyin', label: '抖音', icon: '🎵' },
+  { value: 'kuaishou', label: '快手', icon: '🎬' },
+  { value: 'xiaohongshu', label: '小红书', icon: '📖' },
+  { value: 'bilibili', label: 'B站', icon: '📺' },
+  { value: 'youtube', label: 'YouTube', icon: '▶️' }
+]
+
+const styleOptions = [
+  { value: 'professional', label: '专业教程', icon: '📚' },
+  { value: 'entertaining', label: '轻松搞笑', icon: '😂' },
+  { value: 'emotional', label: '情感共鸣', icon: '❤️' },
+  { value: 'informative', label: '科普知识', icon: '🔬' },
+  { value: 'storytelling', label: '故事叙述', icon: '📖' }
+]
+
+const durationOptions = [
+  { value: '15s', label: '15秒', icon: '⚡' },
+  { value: '30s', label: '30秒', icon: '⏱️' },
+  { value: '60s', label: '60秒', icon: '⏰' },
+  { value: '90s', label: '90秒', icon: '🎯' },
+  { value: '120s', label: '120秒', icon: '📹' }
+]
+
+// Platform & Style Names
+const platformNames = {
+  douyin: '抖音',
+  kuaishou: '快手',
+  xiaohongshu: '小红书',
+  bilibili: 'B站',
+  youtube: 'YouTube'
+}
+
+const styleNames = {
+  professional: '专业',
+  entertaining: '搞笑',
+  emotional: '情感',
+  informative: '科普',
+  storytelling: '故事'
+}
+
+// Quick Examples
+const quickExamples = [
+  '如何在30天内学会Python编程',
+  '月薪5k如何实现财务自由',
+  '职场新人必备的10个沟通技巧',
+  '新手如何从零开始学习摄影'
+]
+
 // Computed
 const currentScript = computed(() => {
   if (generatedScripts.value.length > 0 && activeVersion.value < generatedScripts.value.length) {
@@ -493,32 +641,15 @@ const isCurrentFavorite = computed(() => {
   )
 })
 
-// Platform names
-const platformNames = {
-  douyin: '抖音',
-  kuaishou: '快手',
-  xiaohongshu: '小红书',
-  bilibili: 'B站',
-  youtube: 'YouTube'
-}
-
-const styleNames = {
-  professional: '专业教程',
-  entertaining: '轻松搞笑',
-  emotional: '情感共鸣',
-  informative: '科普知识',
-  storytelling: '故事叙述'
-}
-
 // Sample fallback data
 function generateSampleScript(input) {
   const theme = input.theme || '如何高效学习编程'
   const platform = platformNames[input.platform] || '抖音'
-  const style = styleNames[input.style] || '专业教程'
+  const style = styleNames[input.style] || '专业'
   const duration = input.duration || '60s'
   
   return {
-    title: `${theme}｜${duration}秒学会核心技巧【${style}】`,
+    title: `${theme}｜${duration}学会核心技巧【${style}】`,
     alternativeTitles: [
       `99%的人不知道的${theme.split('如何')[1] || '秘密'}`,
       `新手必看：${theme}的3个关键步骤`,
@@ -614,7 +745,6 @@ async function generateScript() {
   try {
     let script
 
-    // Check if API is configured
     if (config.value.apiKey && config.value.baseUrl) {
       try {
         script = await callAIAPI()
@@ -624,7 +754,6 @@ async function generateScript() {
         script = generateSampleScript(inputParams.value)
       }
     } else {
-      // Use sample data
       script = generateSampleScript(inputParams.value)
       showToast('未配置API，使用示例数据', 'warning')
     }
@@ -712,12 +841,10 @@ async function callAIAPI() {
     const data = await response.json()
     const content = data.choices[0].message.content
     
-    // Try to parse JSON
     let result
     try {
       result = JSON.parse(content)
     } catch (e) {
-      // If JSON parse fails, try to extract JSON from text
       const jsonMatch = content.match(/\{[\s\S]*\}/)
       if (jsonMatch) {
         result = JSON.parse(jsonMatch[0])
@@ -726,7 +853,6 @@ async function callAIAPI() {
       }
     }
 
-    // Add input info
     result.input = { ...inputParams.value }
     return result
 
@@ -775,12 +901,23 @@ function toggleFavorite() {
   localStorage.setItem('script_favorites', JSON.stringify(favorites.value))
 }
 
-function isFavorite(script) {
-  return favorites.value.some(f => JSON.stringify(f) === JSON.stringify(script))
+function toggleFavoriteScript(script) {
+  const index = favorites.value.findIndex(f => 
+    JSON.stringify(f) === JSON.stringify(script)
+  )
+
+  if (index > -1) {
+    favorites.value.splice(index, 1)
+    showToast('已取消收藏', 'success')
+  } else {
+    favorites.value.push({ ...script })
+    showToast('已添加到收藏夹', 'success')
+  }
+
+  localStorage.setItem('script_favorites', JSON.stringify(favorites.value))
 }
 
 function loadFavorite(item) {
-  // Check if this script is already in generatedScripts
   const existingIndex = generatedScripts.value.findIndex(s => 
     JSON.stringify(s) === JSON.stringify(item)
   )
@@ -792,7 +929,6 @@ function loadFavorite(item) {
     activeVersion.value = generatedScripts.value.length - 1
   }
   
-  // Restore input params
   if (item.input) {
     inputParams.value = { ...item.input }
   }
@@ -807,6 +943,7 @@ function removeFavorite(index) {
 }
 
 function copyToClipboard(text) {
+  if (!text) return
   navigator.clipboard.writeText(text).then(() => {
     showToast('已复制到剪贴板', 'success')
   }).catch(() => {
@@ -899,16 +1036,46 @@ function clearInputs() {
   showToast('已清空输入', 'success')
 }
 
-// On mount
+function handleRandomTheme() {
+  const randomThemes = [
+    '如何在30天内学会Python编程',
+    '月薪5k如何理财实现财务自由',
+    '上班族如何高效利用碎片化时间',
+    '新手如何从零开始学习摄影',
+    '如何培养良好的作息习惯',
+    '职场新人必备的10个沟通技巧',
+    '如何健康饮食告别亚健康',
+    '普通人如何打造个人品牌'
+  ]
+  inputParams.value.theme = randomThemes[Math.floor(Math.random() * randomThemes.length)]
+  showToast('已随机填充主题', 'success')
+}
+
+function handleAutoFill() {
+  inputParams.value = {
+    theme: '如何在30天内学会Python编程',
+    platform: 'douyin',
+    audience: '编程初学者',
+    style: 'professional',
+    duration: '60s'
+  }
+  showToast('已智能填充参数', 'success')
+}
+
+function handleRegenerateFromScript(script) {
+  if (script.input) {
+    inputParams.value = { ...script.input }
+  }
+  generateScript()
+}
+
 onMounted(() => {
-  // Load saved config
   config.value = {
     baseUrl: localStorage.getItem('ai_baseUrl') || 'https://api.openai.com/v1',
     apiKey: localStorage.getItem('ai_apiKey') || '',
     model: localStorage.getItem('ai_model') || 'gpt-3.5-turbo'
   }
 
-  // Load favorites
   favorites.value = JSON.parse(localStorage.getItem('script_favorites') || '[]')
 })
 </script>
@@ -917,14 +1084,1329 @@ onMounted(() => {
 .app-container {
   min-height: 100vh;
   display: flex;
+  background: var(--bg-primary);
 }
 
-@media (max-width: 1200px) {
-  .app-container {
-    flex-direction: column;
+/* Left Sidebar */
+.left-sidebar {
+  width: 300px;
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--glass-border);
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.left-sidebar::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 1px;
+  height: 100%;
+  background: linear-gradient(180deg, transparent, var(--neon-blue), var(--neon-purple), transparent);
+  opacity: 0.3;
+}
+
+.sidebar-logo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 28px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.logo-icon {
+  width: 48px;
+  height: 48px;
+  background: linear-gradient(135deg, var(--neon-blue), var(--neon-purple));
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  box-shadow: 0 0 20px rgba(0, 212, 255, 0.3);
+}
+
+.logo-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.logo-title {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.logo-subtitle {
+  font-size: 11px;
+  color: var(--text-muted);
+  letter-spacing: 0.5px;
+}
+
+.sidebar-section {
+  margin-bottom: 20px;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.section-icon {
+  font-size: 16px;
+}
+
+.section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.section-count {
+  margin-left: auto;
+  padding: 2px 8px;
+  background: linear-gradient(135deg, rgba(0, 212, 255, 0.2), rgba(180, 74, 255, 0.2));
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--neon-blue);
+}
+
+.config-group {
+  margin-bottom: 14px;
+}
+
+.config-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.config-input {
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 13px;
+  transition: var(--transition);
+}
+
+.config-input:focus {
+  outline: none;
+  border-color: var(--neon-blue);
+  box-shadow: 0 0 15px rgba(0, 212, 255, 0.2);
+}
+
+.save-config-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.save-config-btn:hover {
+  border-color: var(--neon-blue);
+  color: var(--neon-blue);
+  background: rgba(0, 212, 255, 0.05);
+}
+
+.config-status {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.config-status.success {
+  background: rgba(0, 255, 136, 0.15);
+  color: var(--success);
+}
+
+.config-status.warning {
+  background: rgba(255, 217, 61, 0.15);
+  color: var(--warning);
+}
+
+/* Favorites */
+.empty-collection {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 30px 20px;
+  text-align: center;
+  background: var(--glass-bg);
+  border-radius: 12px;
+  border: 1px dashed var(--glass-border);
+}
+
+.empty-icon {
+  font-size: 36px;
+  margin-bottom: 12px;
+  opacity: 0.5;
+}
+
+.empty-text {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.empty-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.favorites-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.favorite-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.favorite-item:hover {
+  border-color: var(--neon-purple);
+  background: rgba(180, 74, 255, 0.05);
+  box-shadow: 0 4px 15px rgba(180, 74, 255, 0.1);
+}
+
+.favorite-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.favorite-icon {
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.favorite-info {
+  min-width: 0;
+}
+
+.favorite-theme {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.favorite-meta {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.meta-tag {
+  padding: 1px 6px;
+  background: var(--glass-bg);
+  border-radius: 4px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.remove-favorite-btn {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: var(--transition);
+  flex-shrink: 0;
+}
+
+.remove-favorite-btn:hover {
+  background: rgba(255, 71, 87, 0.1);
+  color: var(--error);
+}
+
+/* Main Content */
+.main-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.main-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24px 28px;
+  border-bottom: 1px solid var(--glass-border);
+  background: linear-gradient(180deg, var(--bg-secondary), transparent);
+  flex-shrink: 0;
+}
+
+.header-title {
+  font-size: 24px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.header-subtitle {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.header-stats {
+  display: flex;
+  gap: 12px;
+}
+
+.stat-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+}
+
+.stat-icon {
+  font-size: 14px;
+}
+
+.stat-text {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+/* Main Grid */
+.main-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 360px;
+  gap: 20px;
+  padding: 24px 28px;
+  overflow: hidden;
+}
+
+.center-column {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  overflow: hidden;
+}
+
+.right-column {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  overflow: hidden;
+}
+
+/* Panels */
+.panel {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  overflow: hidden;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  position: relative;
+}
+
+.panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0, 212, 255, 0.5), rgba(180, 74, 255, 0.5), transparent);
+  opacity: 0.5;
+}
+
+.panel:hover {
+  border-color: rgba(0, 212, 255, 0.3);
+  box-shadow: 0 8px 32px rgba(0, 212, 255, 0.1);
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--glass-border);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent);
+}
+
+.panel-header.sticky-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.panel-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.panel-icon {
+  font-size: 18px;
+}
+
+.panel-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.panel-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.panel-action-btn {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  color: var(--text-secondary);
+  font-size: 16px;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.panel-action-btn:hover {
+  border-color: var(--neon-blue);
+  color: var(--neon-blue);
+  background: rgba(0, 212, 255, 0.1);
+}
+
+.panel-action-btn.active {
+  color: var(--neon-pink);
+  border-color: var(--neon-pink);
+  background: rgba(255, 45, 149, 0.1);
+}
+
+.panel-action-btn.secondary:hover {
+  border-color: var(--neon-purple);
+  color: var(--neon-purple);
+  background: rgba(180, 74, 255, 0.1);
+}
+
+.panel-action-btn.outline {
+  width: auto;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Version Tabs Mini */
+.version-tabs-mini {
+  display: flex;
+  gap: 4px;
+  margin-left: 12px;
+  padding: 2px;
+  background: var(--glass-bg);
+  border-radius: 6px;
+}
+
+.version-tab-mini {
+  padding: 4px 8px;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.version-tab-mini:hover {
+  color: var(--text-secondary);
+  background: var(--glass-hover);
+}
+
+.version-tab-mini.active {
+  background: linear-gradient(135deg, rgba(0, 212, 255, 0.2), rgba(180, 74, 255, 0.2));
+  color: var(--neon-blue);
+}
+
+/* Input Panel */
+.input-panel {
+  flex-shrink: 0;
+}
+
+.input-form {
+  padding: 20px;
+}
+
+.form-row {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.form-row.full {
+  flex-direction: column;
+}
+
+.form-row.two-col {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.form-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.label-required {
+  color: var(--neon-pink);
+}
+
+.input-wrapper {
+  position: relative;
+}
+
+.theme-input {
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.6;
+  resize: none;
+  font-family: inherit;
+  transition: var(--transition);
+}
+
+.theme-input:focus {
+  outline: none;
+  border-color: var(--neon-blue);
+  box-shadow: 0 0 20px rgba(0, 212, 255, 0.15);
+}
+
+.text-input {
+  width: 100%;
+  padding: 10px 14px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 13px;
+  transition: var(--transition);
+}
+
+.text-input:focus {
+  outline: none;
+  border-color: var(--neon-blue);
+  box-shadow: 0 0 15px rgba(0, 212, 255, 0.15);
+}
+
+/* Generate Section */
+.generate-section {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--glass-border);
+}
+
+.generate-btn {
+  width: 100%;
+  padding: 16px 24px;
+  background: linear-gradient(135deg, var(--neon-blue), var(--neon-purple));
+  border: none;
+  border-radius: 12px;
+  color: white;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+  position: relative;
+  overflow: hidden;
+}
+
+.generate-btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+  transition: left 0.5s ease;
+}
+
+.generate-btn:hover::before {
+  left: 100%;
+}
+
+.generate-btn:hover:not(:disabled) {
+  box-shadow: 0 8px 32px rgba(0, 212, 255, 0.4);
+  transform: translateY(-2px);
+}
+
+.generate-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.loading-state,
+.normal-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.btn-icon {
+  font-size: 18px;
+}
+
+.api-warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  background: rgba(255, 217, 61, 0.08);
+  border: 1px solid rgba(255, 217, 61, 0.2);
+  border-radius: 8px;
+  color: var(--warning);
+  font-size: 12px;
+}
+
+.warning-icon {
+  font-size: 14px;
+}
+
+/* Output Panel */
+.output-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.output-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+}
+
+.output-section {
+  margin-bottom: 24px;
+}
+
+.section-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 6px 12px;
+  background: linear-gradient(90deg, rgba(0, 212, 255, 0.1), transparent);
+  border-left: 3px solid var(--neon-blue);
+  border-radius: 0 6px 6px 0;
+}
+
+.label-icon {
+  font-size: 14px;
+}
+
+.label-badge {
+  margin-left: auto;
+  padding: 2px 8px;
+  background: rgba(255, 45, 149, 0.15);
+  color: var(--neon-pink);
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 4px;
+}
+
+.label-count {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* Content Cards */
+.content-card {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  padding: 16px;
+  border-left: 3px solid var(--neon-blue);
+  transition: var(--transition);
+}
+
+.content-card:hover {
+  border-color: rgba(0, 212, 255, 0.3);
+  box-shadow: 0 4px 20px rgba(0, 212, 255, 0.1);
+}
+
+.content-card.highlight {
+  border-left-color: var(--neon-purple);
+  background: linear-gradient(135deg, rgba(180, 74, 255, 0.05), transparent);
+}
+
+.content-card.accent {
+  border-left-color: var(--neon-pink);
+  background: linear-gradient(135deg, rgba(255, 45, 149, 0.05), transparent);
+}
+
+.content-card.voiceover {
+  border-left-color: var(--neon-blue);
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.card-tag {
+  padding: 3px 10px;
+  background: linear-gradient(135deg, rgba(0, 212, 255, 0.2), rgba(180, 74, 255, 0.2));
+  color: var(--neon-blue);
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 4px;
+}
+
+.card-tag.primary {
+  background: linear-gradient(135deg, rgba(180, 74, 255, 0.2), rgba(255, 45, 149, 0.2));
+  color: var(--neon-purple);
+}
+
+.card-tag.accent {
+  background: linear-gradient(135deg, rgba(255, 45, 149, 0.2), rgba(180, 74, 255, 0.2));
+  color: var(--neon-pink);
+}
+
+.card-tag.blue {
+  background: linear-gradient(135deg, rgba(0, 212, 255, 0.2), rgba(0, 255, 136, 0.2));
+  color: var(--neon-blue);
+}
+
+.card-action-btn {
+  padding: 4px 10px;
+  background: transparent;
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.card-action-btn:hover {
+  border-color: var(--neon-blue);
+  color: var(--neon-blue);
+  background: rgba(0, 212, 255, 0.1);
+}
+
+.card-content {
+  font-size: 14px;
+  color: var(--text-primary);
+  line-height: 1.7;
+}
+
+.card-content.large {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.card-content.quote {
+  font-style: italic;
+  padding-left: 12px;
+  border-left: 2px solid var(--neon-pink);
+}
+
+.card-content.voiceover-text {
+  white-space: pre-wrap;
+  color: var(--text-secondary);
+}
+
+/* Alternatives */
+.alternatives {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--glass-border);
+}
+
+.alternatives-header {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.alternative-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.alternative-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  transition: var(--transition);
+}
+
+.alternative-item:hover {
+  background: var(--glass-hover);
+}
+
+.bullet {
+  color: var(--neon-purple);
+  font-weight: bold;
+}
+
+.text {
+  flex: 1;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.copy-mini {
+  padding: 2px 6px;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 11px;
+  cursor: pointer;
+  border-radius: 4px;
+  opacity: 0;
+  transition: var(--transition);
+}
+
+.alternative-item:hover .copy-mini {
+  opacity: 1;
+}
+
+.copy-mini:hover {
+  background: rgba(0, 212, 255, 0.1);
+  color: var(--neon-blue);
+}
+
+/* Storyboard */
+.storyboard-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.storyboard-item {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  overflow: hidden;
+  transition: var(--transition);
+}
+
+.storyboard-item:hover {
+  border-color: rgba(0, 255, 136, 0.3);
+  box-shadow: 0 4px 15px rgba(0, 255, 136, 0.1);
+}
+
+.shot-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: linear-gradient(135deg, rgba(0, 255, 136, 0.1), transparent);
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.shot-number {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.num-circle {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--neon-green), var(--neon-blue));
+  border-radius: 50%;
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.shot-duration {
+  padding: 2px 8px;
+  background: rgba(0, 212, 255, 0.15);
+  color: var(--neon-blue);
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 4px;
+}
+
+.shot-content {
+  padding: 12px 14px;
+}
+
+.shot-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.shot-row:last-child {
+  margin-bottom: 0;
+}
+
+.shot-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  min-width: 40px;
+}
+
+.shot-text {
+  flex: 1;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.shot-row.audio .shot-label {
+  color: var(--neon-purple);
+}
+
+.section-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 10px 16px;
+  background: linear-gradient(135deg, rgba(0, 212, 255, 0.1), rgba(180, 74, 255, 0.1));
+  border: 1px solid rgba(0, 212, 255, 0.3);
+  border-radius: 8px;
+  color: var(--neon-blue);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.section-action-btn:hover {
+  background: linear-gradient(135deg, var(--neon-blue), var(--neon-purple));
+  color: white;
+  box-shadow: 0 4px 20px rgba(0, 212, 255, 0.3);
+  transform: translateY(-1px);
+}
+
+/* Cover Preview */
+.cover-preview {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  background: linear-gradient(135deg, rgba(18, 18, 26, 0.9), rgba(26, 26, 37, 0.9));
+  border-radius: 10px;
+  overflow: hidden;
+  position: relative;
+}
+
+.cover-preview::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, rgba(0, 212, 255, 0.05), rgba(180, 74, 255, 0.05));
+  pointer-events: none;
+}
+
+.cover-main {
+  flex: 1;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  position: relative;
+  z-index: 1;
+}
+
+.cover-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.4;
+  margin-bottom: 8px;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+.cover-subtitle {
+  font-size: 13px;
+  color: var(--text-secondary);
+  opacity: 0.8;
+}
+
+.cover-copy {
+  position: relative;
+  z-index: 1;
+  margin: auto 16px;
+}
+
+/* Cover Tips */
+.cover-tips {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--glass-border);
+}
+
+.tips-header {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+  font-weight: 500;
+}
+
+.tips-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tip-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--glass-bg);
+  border-radius: 6px;
+  transition: var(--transition);
+}
+
+.tip-item:hover {
+  background: var(--glass-hover);
+}
+
+.tip-bullet {
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.tip-text {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+/* Hashtags */
+.hashtags-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.hashtags-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hashtag-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  background: linear-gradient(135deg, rgba(0, 212, 255, 0.1), rgba(180, 74, 255, 0.1));
+  border: 1px solid rgba(0, 212, 255, 0.2);
+  border-radius: 20px;
+  font-size: 13px;
+  color: var(--neon-blue);
+  font-weight: 500;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.hashtag-tag:hover {
+  background: linear-gradient(135deg, var(--neon-blue), var(--neon-purple));
+  color: white;
+  box-shadow: 0 4px 15px rgba(0, 212, 255, 0.3);
+  transform: translateY(-1px);
+}
+
+/* Empty Output */
+.empty-output {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 40px 20px;
+  background: var(--glass-bg);
+  border-radius: var(--border-radius);
+  border: 1px solid var(--glass-border);
+  position: relative;
+  overflow: hidden;
+}
+
+.empty-output::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(ellipse at center, rgba(0, 212, 255, 0.05), transparent 50%);
+  pointer-events: none;
+  animation: rotate 20s linear infinite;
+}
+
+@keyframes rotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.empty-state-content {
+  text-align: center;
+  position: relative;
+  z-index: 1;
+}
+
+.empty-state-icon {
+  font-size: 64px;
+  margin-bottom: 24px;
+  opacity: 0.6;
+  animation: float 3s ease-in-out infinite;
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+.empty-state-content h3 {
+  font-size: 18px;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.empty-state-content p {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin-bottom: 24px;
+}
+
+/* Quick Examples */
+.quick-examples {
+  width: 100%;
+  max-width: 500px;
+}
+
+.quick-examples p {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+  font-weight: 500;
+}
+
+.example-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.example-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 20px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.example-tag:hover {
+  background: linear-gradient(135deg, rgba(0, 212, 255, 0.15), rgba(180, 74, 255, 0.15));
+  border-color: var(--neon-blue);
+  color: var(--neon-blue);
+  box-shadow: 0 4px 15px rgba(0, 212, 255, 0.2);
+  transform: translateY(-2px);
+}
+
+/* Inspiration & Version Panels */
+.inspiration-panel {
+  flex-shrink: 0;
+  height: 420px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--border-radius);
+  overflow: hidden;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  position: relative;
+}
+
+.inspiration-panel::before,
+.version-panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0, 212, 255, 0.5), rgba(180, 74, 255, 0.5), transparent);
+  opacity: 0.5;
+  z-index: 1;
+}
+
+.version-panel {
+  flex: 1;
+  min-height: 300px;
+  max-height: 500px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--border-radius);
+  overflow: hidden;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  position: relative;
+}
+
+/* Toast Notification */
+.toast-notification {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  background: linear-gradient(135deg, rgba(18, 18, 26, 0.95), rgba(26, 26, 37, 0.95));
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  box-shadow: 
+    0 8px 32px rgba(0, 0, 0, 0.4),
+    0 0 40px rgba(0, 212, 255, 0.1);
+  z-index: 9999;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  animation: toastIn 0.3s ease-out;
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateX(20px) translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) translateY(0);
   }
 }
 
+.toast-icon {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.toast-notification.success .toast-icon {
+  background: linear-gradient(135deg, rgba(0, 255, 136, 0.2), rgba(0, 255, 136, 0.1));
+  color: var(--success);
+  border: 1px solid rgba(0, 255, 136, 0.3);
+}
+
+.toast-notification.error .toast-icon {
+  background: linear-gradient(135deg, rgba(255, 71, 87, 0.2), rgba(255, 71, 87, 0.1));
+  color: var(--error);
+  border: 1px solid rgba(255, 71, 87, 0.3);
+}
+
+.toast-notification.warning .toast-icon {
+  background: linear-gradient(135deg, rgba(255, 217, 61, 0.2), rgba(255, 217, 61, 0.1));
+  color: var(--warning);
+  border: 1px solid rgba(255, 217, 61, 0.3);
+}
+
+.toast-message {
+  font-size: 14px;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+/* Toast Transition */
 .toast-enter-active,
 .toast-leave-active {
   transition: all 0.3s ease;
@@ -933,6 +2415,94 @@ onMounted(() => {
 .toast-enter-from,
 .toast-leave-to {
   opacity: 0;
-  transform: translateX(100%);
+  transform: translateX(20px);
+}
+
+/* Spinner Animation */
+.spinner {
+  width: 20px;
+  height: 20px;
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  border-top-color: var(--neon-blue);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Fade In Animation */
+.fade-in {
+  animation: fadeIn 0.4s ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Responsive Adjustments */
+@media (max-width: 1400px) {
+  .main-grid {
+    grid-template-columns: 1fr 320px;
+  }
+}
+
+@media (max-width: 1200px) {
+  .app-container {
+    flex-direction: column;
+  }
+  
+  .left-sidebar {
+    width: 100%;
+    height: auto;
+    flex-direction: row;
+    gap: 20px;
+    padding: 16px 20px;
+  }
+  
+  .sidebar-logo {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+    flex-shrink: 0;
+  }
+  
+  .sidebar-section {
+    margin-bottom: 0;
+    flex: 1;
+  }
+  
+  .main-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .right-column {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .form-row.two-col {
+    grid-template-columns: 1fr;
+  }
+  
+  .main-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  
+  .header-stats {
+    width: 100%;
+    justify-content: space-between;
+  }
 }
 </style>
